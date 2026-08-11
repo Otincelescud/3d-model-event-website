@@ -2,6 +2,8 @@ from django.shortcuts import render
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
+from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.models import Group
 
 # Create your views here.
 def login_view(request):
@@ -14,11 +16,22 @@ def login_view(request):
             return HttpResponse("Login successful")
         else:
             return HttpResponse("Invalid credentials")
-    #return render(request, 'login.html')
+    return HttpResponse("Send a POST request with username and password")
 
 def logout_view(request):
     logout(request)
     return HttpResponse("Logged out successfully")
+
+def register_view(request):
+    if request.method == 'POST':
+        form = UserCreationForm(request.POST)
+        if form.is_valid():
+            user = form.save()
+            user.groups.add(Group.objects.get(name='User'))
+            return HttpResponse("Registration successful")
+        else:
+            return HttpResponse(f"Invalid form: {form.errors}")
+    return render(request, 'register.html')
 
 #@login_required
 #def dashboard(request):
