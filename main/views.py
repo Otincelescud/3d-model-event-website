@@ -31,7 +31,7 @@ def register_view(request):
             return HttpResponse("Registration successful")
         else:
             return HttpResponse(f"Invalid form: {form.errors}")
-    return render(request, 'register.html')
+    return HttpResponse("Send a POST request with username, password1, and password2")
 
 #@login_required
 #def dashboard(request):
