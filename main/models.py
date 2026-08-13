@@ -75,6 +75,7 @@ class Model3D(models.Model):
     tags = models.ManyToManyField(Tag, blank=True)
     uploaded_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
     uploaded_at = models.DateTimeField(auto_now_add=True)
+    is_advertising = models.BooleanField(default=False)
     size_category = models.CharField(
         max_length=6,
         choices=SizeCategory.choices,
@@ -84,17 +85,17 @@ class Model3D(models.Model):
     footprint_size = models.FloatField(help_text="Footprint size in square centimeters")
 
     def calculate_size_category(self):
-        pass
+        return "SMALL"
 
     def calculate_file_size(self):
-            pass
+        return 0
 
     def calculate_dimensions(self): # computes both volume and footprint
-            pass
+        return 0, 0
 
     def save(self, *args, **kwargs):
-        #self.file_size = self.calculate_file_size()
-        #self.filament_quantity, self.footprint_size = self.calculate_dimensions()
+        self.file_size = self.calculate_file_size()
+        self.filament_quantity, self.footprint_size = self.calculate_dimensions()
         #self.size_category = self.calculate_size_category()
         super().save(*args, **kwargs)
 
