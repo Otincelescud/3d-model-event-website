@@ -4,6 +4,10 @@ from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import Group
+from .models import *
+from .permissions import can_upload, can_download
+from .upload_view import upload_model
+from .download_view import download_models
 
 # Create your views here.
 def login_view(request):

@@ -4,7 +4,7 @@ from django.test import TestCase, Client
 from django.contrib.auth.models import User, Group
 from django.urls import reverse
 from main.models import Tag, TagName, Model3D, SizeCategory
-
+from django.core.files.uploadedfile import SimpleUploadedFile
 
 class AuthTests(TestCase):
     def setUp(self):
@@ -129,3 +129,125 @@ class Model3DTests(TestCase):
         small_models = Model3D.objects.filter(size_category=SizeCategory.SMALL)
         self.assertEqual(small_models.count(), 1)
         self.assertEqual(small_models.first().name, 'Small One')
+
+class UploadDownloadTests(TestCase):
+    def setUp(self):
+        self.client = Client()
+        Group.objects.get_or_create(name='Admin')
+        Group.objects.get_or_create(name='User')
+        Group.objects.get_or_create(name='Printer')
+
+        self.user = User.objects.create_user(username='uploader', password='pass123')
+        self.user.groups.add(Group.objects.get(name='User'))
+
+        self.admin_user = User.objects.create_user(username='adminuser', password='pass123')
+        self.admin_user.groups.add(Group.objects.get(name='Admin'))
+
+        Tag.objects.get_or_create(name=TagName.GEAR)
+        Tag.objects.get_or_create(name=TagName.ROBOT)
+
+        self.obj_content = b"v 0.0 0.0 0.0\nv 1.0 0.0 0.0\nf 1 2\n"
+
+    def make_obj_file(self, name='test.obj'):
+        return SimpleUploadedFile(name, self.obj_content, content_type='text/plain')
+
+    def make_model(self, owner, is_advertising=False, name='Model'):
+        return Model3D.objects.create(
+            name=name, description='d', file=self.make_obj_file(),
+            uploaded_by=owner, size_category=SizeCategory.SMALL,
+            file_size=100, filament_quantity=5, footprint_size=20,
+            is_advertising=is_advertising,
+        )
+
+    # --- Upload tests ---
+
+    def test_upload_requires_login(self):
+        response = self.client.post('/upload/', {
+            'name': 'Test Model', 'description': 'desc', 'file': self.make_obj_file(),
+        })
+        self.assertEqual(response.status_code, 302)
+
+    def test_upload_success(self):
+        self.client.login(username='uploader', password='pass123')
+        response = self.client.post('/upload/', {
+            'name': 'Test Model', 'description': 'desc', 'file': self.make_obj_file(),
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(Model3D.objects.filter(name='Test Model', uploaded_by=self.user).exists())
+
+    def test_upload_missing_file(self):
+        self.client.login(username='uploader', password='pass123')
+        response = self.client.post('/upload/', {'name': 'Test Model', 'description': 'desc'})
+        self.assertEqual(response.status_code, 400)
+        self.assertContains(response, "No file uploaded", status_code=400)
+
+    def test_upload_missing_name(self):
+        self.client.login(username='uploader', password='pass123')
+        response = self.client.post('/upload/', {'description': 'desc', 'file': self.make_obj_file()})
+        self.assertEqual(response.status_code, 400)
+        self.assertContains(response, "Name is required", status_code=400)
+
+    def test_upload_rejects_non_obj_extension(self):
+        self.client.login(username='uploader', password='pass123')
+        bad_file = SimpleUploadedFile('test.txt', b"not an obj", content_type='text/plain')
+        response = self.client.post('/upload/', {
+            'name': 'Bad File', 'description': 'desc', 'file': bad_file,
+        })
+        self.assertEqual(response.status_code, 400)
+        self.assertContains(response, "must be a .obj file", status_code=400)
+
+    def test_upload_rejects_invalid_obj_content(self):
+        self.client.login(username='uploader', password='pass123')
+        fake_obj = SimpleUploadedFile('fake.obj', b"this is not real obj content", content_type='text/plain')
+        response = self.client.post('/upload/', {
+            'name': 'Fake Obj', 'description': 'desc', 'file': fake_obj,
+        })
+        self.assertEqual(response.status_code, 400)
+        self.assertContains(response, "valid .obj file", status_code=400)
+
+    def test_upload_with_tags(self):
+        self.client.login(username='uploader', password='pass123')
+        response = self.client.post('/upload/', {
+            'name': 'Tagged Model', 'description': 'desc', 'file': self.make_obj_file(),
+            'tags': [TagName.GEAR, TagName.ROBOT],
+        })
+        self.assertEqual(response.status_code, 200)
+        model = Model3D.objects.get(name='Tagged Model')
+        self.assertEqual(model.tags.count(), 2)
+
+    # --- Download tests ---
+
+    def test_download_requires_login(self):
+        model = self.make_model(self.admin_user, is_advertising=True)
+        response = self.client.get(f'/download/{model.id}/')
+        self.assertEqual(response.status_code, 302)
+
+    def test_user_can_download_advertising_model(self):
+        model = self.make_model(self.admin_user, is_advertising=True)
+        self.client.login(username='uploader', password='pass123')
+        response = self.client.get(f'/download/{model.id}/')
+        self.assertEqual(response.status_code, 200)
+
+    def test_user_cannot_download_non_advertising_model(self):
+        model = self.make_model(self.admin_user, is_advertising=False)
+        self.client.login(username='uploader', password='pass123')
+        response = self.client.get(f'/download/{model.id}/')
+        self.assertEqual(response.status_code, 404)
+
+    def test_user_requesting_mixed_valid_and_invalid_ids_is_rejected(self):
+        ad_model = self.make_model(self.admin_user, is_advertising=True)
+        other_model = self.make_model(self.admin_user, is_advertising=False)
+        self.client.login(username='uploader', password='pass123')
+        response = self.client.get(f'/download/{ad_model.id},{other_model.id}/')
+        self.assertEqual(response.status_code, 404)
+
+    def test_admin_can_download_any_model(self):
+        model = self.make_model(self.user, is_advertising=False)
+        self.client.login(username='adminuser', password='pass123')
+        response = self.client.get(f'/download/{model.id}/')
+        self.assertEqual(response.status_code, 200)
+
+    def test_download_nonexistent_model(self):
+        self.client.login(username='uploader', password='pass123')
+        response = self.client.get('/download/9999/')
+        self.assertEqual(response.status_code, 404)
