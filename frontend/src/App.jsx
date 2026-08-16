@@ -15,6 +15,7 @@ function App() {
           <img src={reactLogo} className="framework" alt="React logo" />
           <img src={viteLogo} className="vite" alt="Vite logo" />
         </div>
+        <h1 className="text-3xl font-bold text-blue-600">Hello Tailwind</h1>
         <div>
           <h1>Get started</h1>
           <p>
