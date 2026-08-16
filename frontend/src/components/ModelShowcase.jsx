@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import ModelViewer from "./ModelViewer";
 
 /**
  * ModelShowcase — homepage carousel for advertising 3D models.
@@ -127,15 +128,16 @@ export default function ModelShowcase({ models = DEMO_MODELS }) {
 
         <Card className="flex-1">
           <CardContent className="flex flex-col items-center justify-center gap-4 py-10">
-            {model.thumbnail_url ? (
-              <img
-                src={model.thumbnail_url}
-                alt={model.name}
-                className="max-h-48 max-w-full object-contain"
-              />
-            ) : (
-              <PlaceholderGlyph className="w-32 h-32 text-muted-foreground" />
-            )}
+            <div className="w-full h-64">
+                {model.file_url ? (
+                <ModelViewer
+                    url={model.file_url}
+                    fallback={<PlaceholderGlyph className="w-32 h-32 text-muted-foreground mx-auto" />}
+                />
+                ) : (
+                <PlaceholderGlyph className="w-32 h-32 text-muted-foreground mx-auto" />
+                )}
+            </div>
 
             <div className="flex flex-wrap justify-center gap-2">
               {model.tags.map((tag) => (
