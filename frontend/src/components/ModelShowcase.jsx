@@ -91,9 +91,18 @@ function PlaceholderGlyph({ className = "" }) {
   );
 }
 
-export default function ModelShowcase({ models = DEMO_MODELS }) {
+export default function ModelShowcase({ models: initialModels = DEMO_MODELS }) {
+  const [models, setModels] = useState(initialModels);
   const [index, setIndex] = useState(0);
   const count = models.length;
+
+  useEffect(() => {
+    fetch('http://localhost:8000/api/models/advertising/')
+      .then(res => res.json())
+      .then(data => {
+        if (data.length > 0) setModels(data);
+      });
+  }, []);
 
   const goTo = useCallback(
     (next) => setIndex(((next % count) + count) % count),
