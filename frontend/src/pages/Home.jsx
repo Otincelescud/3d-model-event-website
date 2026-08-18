@@ -1,3 +1,27 @@
+import ModelShowcase from "@/components/ModelShowcase"
+import InfoSection from "@/components/InfoSection"
+
 export default function Home() {
-    return <div>Home</div>
+    return (
+      <div>
+        <ModelShowcase />
+
+        <InfoSection
+          image="/temp_photo.jpg"
+          heading="Submit Your Design"
+          text="Upload your .obj model and we'll handle the printing."
+          buttonLabel="Learn More"
+          buttonTo="/about"
+          imageSide="left"
+        />
+        <InfoSection
+          image="/temp_photo.jpg"
+          heading="Get Featured at the Expo"
+          text="Bigger projects earn a stage presentation on real-world impact."
+          buttonLabel="Join Now"
+          buttonTo="/join"
+          imageSide="right"
+        />
+      </div>
+    )
 }
