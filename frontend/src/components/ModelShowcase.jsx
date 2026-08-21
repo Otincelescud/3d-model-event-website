@@ -1,14 +1,17 @@
-import React, { useState, useEffect, useCallback } from "react";
+import { Suspense, lazy, useState, useEffect, useCallback } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import ModelViewer from "./ModelViewer";
+
+// three.js is ~1MB of the bundle — keep it out of the initial page load.
+const ModelViewer = lazy(() => import("./ModelViewer"));
 
 /**
  * ModelShowcase — homepage carousel for advertising 3D models.
- * Uses default shadcn/ui components (Card, Button, Badge) with no custom
- * theming — restyle later once a design direction is picked.
+ *
+ * Layout: a tall portrait stage acts as the hero, with the neighbouring models
+ * peeking in at both edges so it reads as a browsable set. Metadata sits below
+ * the stage rather than inside it, keeping the stage itself uncluttered.
  *
  * Drop-in usage:
  *   <ModelShowcase />                      // uses built-in demo data
@@ -17,15 +20,8 @@ import ModelViewer from "./ModelViewer";
  * Expected shape of each model object (matches Model3D fields):
  *   {
  *     id, name, tags: string[], size_category: 'SMALL'|'MEDIUM'|'LARGE',
- *     filament_quantity: number, footprint_size: number, thumbnail_url?: string
+ *     filament_quantity: number, footprint_size: number, file_url?: string
  *   }
- *
- * To connect to Django later:
- *   useEffect(() => {
- *     fetch('/api/models/advertising/')
- *       .then(res => res.json())
- *       .then(data => setModels(data));
- *   }, []);
  */
 
 const DEMO_MODELS = [
@@ -70,6 +66,10 @@ const DEMO_MODELS = [
     footprint_size: 58,
   },
 ];
+
+// One copy of the list either side of the real one, so the carousel edges
+// are never empty. See the track below.
+const REPEATS = [-1, 0, 1];
 
 // Placeholder graphic until a real .obj thumbnail/render is wired up.
 function PlaceholderGlyph({ className = "" }) {
@@ -124,80 +124,122 @@ export default function ModelShowcase({ models: initialModels = DEMO_MODELS }) {
   const model = models[index];
 
   return (
-    <section className="relative mx-auto w-full max-w-3xl px-4 pt-6 pb-4 sm:pt-8">
-      <div className="mb-3 flex items-end justify-between gap-4">
-        <div className="min-w-0 text-left">
-          <p className="text-xs font-medium tracking-widest text-muted-foreground uppercase">
-            Featured Prints
-          </p>
-          <h2 className="truncate text-xl font-semibold sm:text-2xl">{model.name}</h2>
+    <section className="mx-auto w-full max-w-3xl px-4 pt-6 pb-5">
+      <p className="mb-3 text-center text-xs font-medium tracking-widest text-muted-foreground uppercase">
+        Featured Prints
+      </p>
+
+      {/* Carousel viewport. The stage is sized in svh so the section always
+          leaves the next section peeking above the fold, and --card-w derives
+          from it to keep the window portrait at every size. */}
+      <div
+        className="relative mx-auto h-(--stage-h) max-w-lg [--card-w:calc(var(--stage-h)*0.72)] [--gap:1rem] [--stage-h:clamp(280px,46svh,420px)]"
+      >
+        <div className="h-full overflow-hidden">
+          <div
+            className="flex h-full items-center gap-(--gap) ps-[calc(50%-var(--card-w)/2)] transition-transform duration-500 ease-out motion-reduce:transition-none"
+            style={{
+              transform: `translateX(calc(-1 * ${count + index} * (var(--card-w) + var(--gap))))`,
+            }}
+          >
+            {/* The list is rendered three times so there is always a card
+                peeking in on both edges, including at the first and last
+                index. Only the middle copy is the "real" selectable one. */}
+            {REPEATS.flatMap((copy) =>
+              models.map((m, i) => {
+              const isActive = copy === 0 && i === index;
+              return (
+                <div
+                  key={`${copy}:${m.id}`}
+                  aria-hidden={!isActive}
+                  onClick={isActive ? undefined : () => goTo(i)}
+                  className={`relative h-full w-(--card-w) shrink-0 overflow-hidden rounded-2xl bg-card ring-1 transition-all duration-500 motion-reduce:transition-none ${
+                    isActive
+                      ? "scale-100 opacity-100 shadow-xl shadow-brand-900/10 ring-foreground/10"
+                      : "scale-[0.92] cursor-pointer opacity-45 ring-foreground/5 hover:opacity-70"
+                  }`}
+                >
+                  {/* Navy wash so the stage reads as a lit display case. */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-linear-to-b from-brand-50 to-card dark:from-brand-900/50 dark:to-card"
+                  />
+
+                  <div className="relative flex h-full w-full items-center justify-center p-4">
+                    {isActive && m.file_url ? (
+                      <Suspense
+                        fallback={
+                          <PlaceholderGlyph className="size-36 text-brand-300 dark:text-brand-700" />
+                        }
+                      >
+                        <ModelViewer
+                          url={m.file_url}
+                          fallback={
+                            <PlaceholderGlyph className="size-36 text-brand-300 dark:text-brand-700" />
+                          }
+                        />
+                      </Suspense>
+                    ) : (
+                      <PlaceholderGlyph className="size-36 text-brand-300 dark:text-brand-700" />
+                    )}
+                  </div>
+                </div>
+              );
+              })
+            )}
+          </div>
         </div>
 
-        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-          {index + 1} / {count}
-        </span>
-      </div>
+        {/* Edge fades — soften where the peeking neighbours get cropped. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 w-12 bg-linear-to-r from-background to-transparent"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-linear-to-l from-background to-transparent"
+        />
 
-      <div className="flex items-center gap-2 sm:gap-3">
         <Button
           variant="outline"
           size="icon"
           onClick={prev}
           aria-label="Previous model"
-          className="shrink-0 rounded-full"
+          className="absolute top-1/2 left-0 z-10 -translate-y-1/2 rounded-full bg-background/70 shadow-md backdrop-blur-sm sm:-left-2"
         >
           <ChevronLeft className="size-4" />
         </Button>
-
-        <Card className="min-w-0 flex-1">
-          <CardContent className="flex flex-col items-center gap-3 px-4 py-3">
-            {/* Viewer stage — keep this height modest so the next section peeks
-                above the fold and the page reads as scrollable. */}
-            <div className="relative h-40 w-full overflow-hidden rounded-lg bg-muted/40 sm:h-48">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,var(--color-background),transparent_70%)]"
-              />
-              <div className="relative flex h-full w-full items-center justify-center">
-                {model.file_url ? (
-                  <ModelViewer
-                    url={model.file_url}
-                    fallback={<PlaceholderGlyph className="size-24 text-muted-foreground" />}
-                  />
-                ) : (
-                  <PlaceholderGlyph className="size-24 text-muted-foreground" />
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap justify-center gap-1.5">
-              {model.tags.map((tag) => (
-                <Badge key={tag} variant="secondary">
-                  {tag}
-                </Badge>
-              ))}
-              <Badge variant="outline">{model.size_category}</Badge>
-            </div>
-
-            <div className="flex gap-5 text-xs text-muted-foreground">
-              <span>{model.filament_quantity}g filament</span>
-              <span>{model.footprint_size} cm² footprint</span>
-            </div>
-          </CardContent>
-        </Card>
-
         <Button
           variant="outline"
           size="icon"
           onClick={next}
           aria-label="Next model"
-          className="shrink-0 rounded-full"
+          className="absolute top-1/2 right-0 z-10 -translate-y-1/2 rounded-full bg-background/70 shadow-md backdrop-blur-sm sm:-right-2"
         >
           <ChevronRight className="size-4" />
         </Button>
       </div>
 
-      <div className="mt-3 flex justify-center gap-1.5">
+      {/* Metadata lives under the stage so the stage itself stays uncluttered. */}
+      <div className="mt-4 flex flex-col items-center gap-2 text-center">
+        <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{model.name}</h2>
+
+        <div className="flex flex-wrap justify-center gap-1.5">
+          {model.tags.map((tag) => (
+            <Badge key={tag} variant="secondary">
+              {tag}
+            </Badge>
+          ))}
+          <Badge variant="outline">{model.size_category}</Badge>
+        </div>
+
+        <div className="flex gap-5 text-xs text-muted-foreground">
+          <span>{model.filament_quantity}g filament</span>
+          <span>{model.footprint_size} cm² footprint</span>
+        </div>
+      </div>
+
+      <div className="mt-4 flex justify-center gap-1.5">
         {models.map((m, i) => (
           <button
             key={m.id}
@@ -205,7 +247,9 @@ export default function ModelShowcase({ models: initialModels = DEMO_MODELS }) {
             aria-label={`Go to ${m.name}`}
             aria-current={i === index}
             className={`h-1.5 rounded-full transition-all ${
-              i === index ? "w-5 bg-foreground" : "w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/60"
+              i === index
+                ? "w-5 bg-primary"
+                : "w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/60"
             }`}
           />
         ))}
@@ -214,7 +258,7 @@ export default function ModelShowcase({ models: initialModels = DEMO_MODELS }) {
       {/* Scroll affordance: tells the visitor there is more below the fold. */}
       <a
         href="#more"
-        className="mx-auto mt-4 flex w-fit flex-col items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+        className="mx-auto mt-4 flex w-fit flex-col items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-primary"
       >
         <span>See how it works</span>
         <ChevronDown className="size-4 animate-bounce motion-reduce:animate-none" />

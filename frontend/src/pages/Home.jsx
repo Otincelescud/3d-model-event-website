@@ -10,6 +10,7 @@ export default function Home() {
         <div id="more" className="scroll-mt-14">
           <InfoSection
             image="/temp_photo.jpg"
+            eyebrow="Step one"
             heading="Submit Your Design"
             text="Upload your .obj model and we'll handle the printing."
             buttonLabel="Learn More"
@@ -18,6 +19,7 @@ export default function Home() {
           />
           <InfoSection
             image="/temp_photo.jpg"
+            eyebrow="Step two"
             heading="Get Featured at the Expo"
             text="Bigger projects earn a stage presentation on real-world impact."
             buttonLabel="Join Now"

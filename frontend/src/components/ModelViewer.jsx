@@ -1,5 +1,5 @@
 // src/components/ModelViewer.jsx
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
@@ -20,15 +20,16 @@ function normalize(object, targetSize = 2) {
 }
 
 export default function ModelViewer({ url, fallback }) {
-  const [obj, setObj] = useState(null);
+  // Keyed by url so a model swap shows the fallback again without having to
+  // null the state out synchronously inside the effect.
+  const [loaded, setLoaded] = useState({ url: null, obj: null });
 
   useEffect(() => {
-    setObj(null);
     const loader = new OBJLoader();
     let cancelled = false;
 
     loader.load(url, (loadedObj) => {
-      if (!cancelled) setObj(normalize(loadedObj));
+      if (!cancelled) setLoaded({ url, obj: normalize(loadedObj) });
     });
 
     return () => {
@@ -36,6 +37,7 @@ export default function ModelViewer({ url, fallback }) {
     };
   }, [url]);
 
+  const obj = loaded.url === url ? loaded.obj : null;
   if (!obj) return fallback;
 
   return (

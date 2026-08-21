@@ -6,6 +6,7 @@ export default function InfoSection({
   text,
   buttonLabel,
   buttonTo,
+  eyebrow,
   imageSide = 'left', // 'left' or 'right'
 }) {
     const imageFirst = imageSide === 'left';
@@ -27,11 +28,16 @@ export default function InfoSection({
           {imageFirst && picture}
 
           <div className="flex w-full flex-col items-start gap-3 text-left md:w-1/2">
+            {eyebrow && (
+              <span className="text-xs font-medium tracking-widest text-primary uppercase">
+                {eyebrow}
+              </span>
+            )}
             <h3 className="text-2xl font-semibold tracking-tight">{heading}</h3>
             <p className="text-muted-foreground">{text}</p>
             <Link
               to={buttonTo}
-              className="mt-2 inline-flex w-fit items-center rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/85"
+              className="mt-2 inline-flex w-fit items-center rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-brand-600 dark:hover:bg-brand-400"
             >
               {buttonLabel}
             </Link>
