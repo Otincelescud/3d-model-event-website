@@ -10,30 +10,35 @@ export default function InfoSection({
 }) {
     const imageFirst = imageSide === 'left';
 
+    const picture = (
+      <div className="w-full md:w-1/2">
+        <img
+          src={image}
+          alt={heading}
+          loading="lazy"
+          className="aspect-[4/3] w-full rounded-xl object-cover ring-1 ring-foreground/10"
+        />
+      </div>
+    );
+
     return (
-      <section className="flex flex-col md:flex-row items-center gap-8 py-16 px-6 max-w-5xl mx-auto">
-        {imageFirst && (
-        <div className="flex-1 md:w-1/2 md:flex-none">
-            <img src={image} alt={heading} className="w-full h-auto rounded-lg" />
-        </div>
-        )}
+      <section className="border-t">
+        <div className="mx-auto flex max-w-5xl flex-col items-center gap-8 px-4 py-14 sm:px-6 md:flex-row md:gap-12">
+          {imageFirst && picture}
 
-        <div className="flex-1 flex flex-col gap-4">
-        <h3 className="text-2xl font-semibold">{heading}</h3>
-        <p className="text-muted-foreground">{text}</p>
-        <Link
-            to={buttonTo}
-            className="inline-block w-fit px-5 py-2 rounded-md bg-primary text-primary-foreground font-medium"
-        >
-            {buttonLabel}
-        </Link>
-        </div>
+          <div className="flex w-full flex-col items-start gap-3 text-left md:w-1/2">
+            <h3 className="text-2xl font-semibold tracking-tight">{heading}</h3>
+            <p className="text-muted-foreground">{text}</p>
+            <Link
+              to={buttonTo}
+              className="mt-2 inline-flex w-fit items-center rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/85"
+            >
+              {buttonLabel}
+            </Link>
+          </div>
 
-        {!imageFirst && (
-        <div className="flex-1 md:w-1/2 md:flex-none">
-            <img src={image} alt={heading} className="w-full h-auto rounded-lg" />
+          {!imageFirst && picture}
         </div>
-        )}
       </section>
     )
 }

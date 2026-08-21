@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -124,31 +124,53 @@ export default function ModelShowcase({ models: initialModels = DEMO_MODELS }) {
   const model = models[index];
 
   return (
-    <section className="w-full max-w-3xl mx-auto py-12 px-4">
-      <p className="text-sm font-medium text-muted-foreground mb-1">
-        Featured Prints
-      </p>
-      <h2 className="text-2xl font-semibold mb-6">{model.name}</h2>
+    <section className="relative mx-auto w-full max-w-3xl px-4 pt-6 pb-4 sm:pt-8">
+      <div className="mb-3 flex items-end justify-between gap-4">
+        <div className="min-w-0 text-left">
+          <p className="text-xs font-medium tracking-widest text-muted-foreground uppercase">
+            Featured Prints
+          </p>
+          <h2 className="truncate text-xl font-semibold sm:text-2xl">{model.name}</h2>
+        </div>
 
-      <div className="flex items-center gap-3">
-        <Button variant="outline" size="icon" onClick={prev} aria-label="Previous model">
-          <ChevronLeft className="h-5 w-5" />
+        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+          {index + 1} / {count}
+        </span>
+      </div>
+
+      <div className="flex items-center gap-2 sm:gap-3">
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={prev}
+          aria-label="Previous model"
+          className="shrink-0 rounded-full"
+        >
+          <ChevronLeft className="size-4" />
         </Button>
 
-        <Card className="flex-1">
-          <CardContent className="flex flex-col items-center justify-center gap-4 py-10">
-            <div className="w-full h-64">
+        <Card className="min-w-0 flex-1">
+          <CardContent className="flex flex-col items-center gap-3 px-4 py-3">
+            {/* Viewer stage — keep this height modest so the next section peeks
+                above the fold and the page reads as scrollable. */}
+            <div className="relative h-40 w-full overflow-hidden rounded-lg bg-muted/40 sm:h-48">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,var(--color-background),transparent_70%)]"
+              />
+              <div className="relative flex h-full w-full items-center justify-center">
                 {model.file_url ? (
-                <ModelViewer
+                  <ModelViewer
                     url={model.file_url}
-                    fallback={<PlaceholderGlyph className="w-32 h-32 text-muted-foreground mx-auto" />}
-                />
+                    fallback={<PlaceholderGlyph className="size-24 text-muted-foreground" />}
+                  />
                 ) : (
-                <PlaceholderGlyph className="w-32 h-32 text-muted-foreground mx-auto" />
+                  <PlaceholderGlyph className="size-24 text-muted-foreground" />
                 )}
+              </div>
             </div>
 
-            <div className="flex flex-wrap justify-center gap-2">
+            <div className="flex flex-wrap justify-center gap-1.5">
               {model.tags.map((tag) => (
                 <Badge key={tag} variant="secondary">
                   {tag}
@@ -157,30 +179,46 @@ export default function ModelShowcase({ models: initialModels = DEMO_MODELS }) {
               <Badge variant="outline">{model.size_category}</Badge>
             </div>
 
-            <div className="flex gap-6 text-sm text-muted-foreground">
+            <div className="flex gap-5 text-xs text-muted-foreground">
               <span>{model.filament_quantity}g filament</span>
               <span>{model.footprint_size} cm² footprint</span>
             </div>
           </CardContent>
         </Card>
 
-        <Button variant="outline" size="icon" onClick={next} aria-label="Next model">
-          <ChevronRight className="h-5 w-5" />
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={next}
+          aria-label="Next model"
+          className="shrink-0 rounded-full"
+        >
+          <ChevronRight className="size-4" />
         </Button>
       </div>
 
-      <div className="flex justify-center gap-2 mt-6">
+      <div className="mt-3 flex justify-center gap-1.5">
         {models.map((m, i) => (
           <button
             key={m.id}
             onClick={() => goTo(i)}
             aria-label={`Go to ${m.name}`}
-            className={`h-2 w-2 rounded-full transition-colors ${
-              i === index ? "bg-foreground" : "bg-muted"
+            aria-current={i === index}
+            className={`h-1.5 rounded-full transition-all ${
+              i === index ? "w-5 bg-foreground" : "w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/60"
             }`}
           />
         ))}
       </div>
+
+      {/* Scroll affordance: tells the visitor there is more below the fold. */}
+      <a
+        href="#more"
+        className="mx-auto mt-4 flex w-fit flex-col items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <span>See how it works</span>
+        <ChevronDown className="size-4 animate-bounce motion-reduce:animate-none" />
+      </a>
     </section>
   );
 }
