@@ -1,7 +1,6 @@
 import { Suspense, lazy, useState, useEffect, useCallback } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 
 // three.js is ~1MB of the bundle — keep it out of the initial page load.
 const ModelViewer = lazy(() => import("./ModelViewer"));
@@ -9,9 +8,9 @@ const ModelViewer = lazy(() => import("./ModelViewer"));
 /**
  * ModelShowcase — homepage carousel for advertising 3D models.
  *
- * Layout: a tall portrait stage acts as the hero, with the neighbouring models
- * peeking in at both edges so it reads as a browsable set. Metadata sits below
- * the stage rather than inside it, keeping the stage itself uncluttered.
+ * Layout: a wide landscape stage acts as the hero, with the neighbouring models
+ * peeking in at both edges so it reads as a browsable set. Only the model's
+ * name sits below the stage — everything else about it stays out of the way.
  *
  * Drop-in usage:
  *   <ModelShowcase />                      // uses built-in demo data
@@ -124,16 +123,13 @@ export default function ModelShowcase({ models: initialModels = DEMO_MODELS }) {
   const model = models[index];
 
   return (
-    <section className="mx-auto w-full max-w-3xl px-4 pt-6 pb-5">
-      <p className="mb-3 text-center text-xs font-medium tracking-widest text-muted-foreground uppercase">
-        Featured Prints
-      </p>
-
-      {/* Carousel viewport. The stage is sized in svh so the section always
-          leaves the next section peeking above the fold, and --card-w derives
-          from it to keep the window portrait at every size. */}
+    <section className="mx-auto w-full max-w-7xl px-4 pt-6 pb-5">
+      {/* Carousel viewport. The stage is sized in svh so the card fills most of
+          the screen while still leaving the next section peeking above the
+          fold, and --card-w derives from it to keep the card landscape at every
+          size without ever outgrowing the viewport. */}
       <div
-        className="relative mx-auto h-(--stage-h) max-w-lg [--card-w:calc(var(--stage-h)*0.72)] [--gap:1rem] [--stage-h:clamp(280px,46svh,420px)]"
+        className="relative mx-auto h-(--stage-h) [--card-w:min(calc(var(--stage-h)*1.9),88vw)] [--gap:1.25rem] [--stage-h:clamp(260px,52svh,440px)]"
       >
         <div className="h-full overflow-hidden">
           <div
@@ -165,7 +161,7 @@ export default function ModelShowcase({ models: initialModels = DEMO_MODELS }) {
                     className="pointer-events-none absolute inset-0 bg-linear-to-b from-brand-50 to-card dark:from-brand-900/50 dark:to-card"
                   />
 
-                  <div className="relative flex h-full w-full items-center justify-center p-4">
+                  <div className="relative flex h-full w-full items-center justify-center p-6">
                     {isActive && m.file_url ? (
                       <Suspense
                         fallback={
@@ -220,24 +216,10 @@ export default function ModelShowcase({ models: initialModels = DEMO_MODELS }) {
         </Button>
       </div>
 
-      {/* Metadata lives under the stage so the stage itself stays uncluttered. */}
-      <div className="mt-4 flex flex-col items-center gap-2 text-center">
-        <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{model.name}</h2>
-
-        <div className="flex flex-wrap justify-center gap-1.5">
-          {model.tags.map((tag) => (
-            <Badge key={tag} variant="secondary">
-              {tag}
-            </Badge>
-          ))}
-          <Badge variant="outline">{model.size_category}</Badge>
-        </div>
-
-        <div className="flex gap-5 text-xs text-muted-foreground">
-          <span>{model.filament_quantity}g filament</span>
-          <span>{model.footprint_size} cm² footprint</span>
-        </div>
-      </div>
+      {/* Only the name lives under the stage — the model itself is the point. */}
+      <h2 className="mt-4 text-center text-xl font-semibold tracking-tight sm:text-2xl">
+        {model.name}
+      </h2>
 
       <div className="mt-4 flex justify-center gap-1.5">
         {models.map((m, i) => (

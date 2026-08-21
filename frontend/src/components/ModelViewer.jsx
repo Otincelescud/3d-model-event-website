@@ -5,9 +5,27 @@ import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 
-// Recenter the model on the origin and scale it to a consistent size, so every
-// model fills the same stage regardless of the units it was exported in.
-function normalize(object, targetSize = 2) {
+// Cheap string hash, so a model's colour is picked "at random" but stays the
+// same every time that model is shown instead of flickering on each remount.
+function hashString(str) {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = (hash * 31 + str.charCodeAt(i)) | 0;
+  }
+  return Math.abs(hash);
+}
+
+// Full saturation, mid lightness — reads as a bold filament colour under the
+// stage lighting rather than a muddy pastel.
+function vibrantColor(seed) {
+  const hue = (hashString(seed) % 360) / 360;
+  return new THREE.Color().setHSL(hue, 0.82, 0.55);
+}
+
+// Recenter the model on the origin, scale it to a consistent size so every
+// model fills the same stage regardless of export units, and paint it in its
+// own vibrant colour.
+function normalize(object, seed, targetSize = 2) {
   const box = new THREE.Box3().setFromObject(object);
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
@@ -15,6 +33,20 @@ function normalize(object, targetSize = 2) {
 
   object.position.sub(center);
   if (largest > 0) object.scale.setScalar(targetSize / largest);
+
+  const material = new THREE.MeshStandardMaterial({
+    color: vibrantColor(seed),
+    roughness: 0.4,
+    metalness: 0.05,
+  });
+
+  object.traverse((child) => {
+    if (!child.isMesh) return;
+    // Plenty of .obj exports ship without normals; without these the mesh
+    // renders flat black under the directional lights.
+    if (!child.geometry.attributes.normal) child.geometry.computeVertexNormals();
+    child.material = material;
+  });
 
   return object;
 }
@@ -29,7 +61,7 @@ export default function ModelViewer({ url, fallback }) {
     let cancelled = false;
 
     loader.load(url, (loadedObj) => {
-      if (!cancelled) setLoaded({ url, obj: normalize(loadedObj) });
+      if (!cancelled) setLoaded({ url, obj: normalize(loadedObj, url) });
     });
 
     return () => {
