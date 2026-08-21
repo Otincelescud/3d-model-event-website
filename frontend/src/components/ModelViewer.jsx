@@ -2,54 +2,8 @@
 import { useState, useEffect, useRef } from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
-import * as THREE from "three";
-import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 
-// Cheap string hash, so a model's colour is picked "at random" but stays the
-// same every time that model is shown instead of flickering on each remount.
-function hashString(str) {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    hash = (hash * 31 + str.charCodeAt(i)) | 0;
-  }
-  return Math.abs(hash);
-}
-
-// Full saturation, mid lightness — reads as a bold filament colour under the
-// stage lighting rather than a muddy pastel.
-function vibrantColor(seed) {
-  const hue = (hashString(seed) % 360) / 360;
-  return new THREE.Color().setHSL(hue, 0.82, 0.55);
-}
-
-// Recenter the model on the origin, scale it to a consistent size so every
-// model fills the same stage regardless of export units, and paint it in its
-// own vibrant colour.
-function normalize(object, seed, targetSize = 2) {
-  const box = new THREE.Box3().setFromObject(object);
-  const size = box.getSize(new THREE.Vector3());
-  const center = box.getCenter(new THREE.Vector3());
-  const largest = Math.max(size.x, size.y, size.z);
-
-  object.position.sub(center);
-  if (largest > 0) object.scale.setScalar(targetSize / largest);
-
-  const material = new THREE.MeshStandardMaterial({
-    color: vibrantColor(seed),
-    roughness: 0.4,
-    metalness: 0.05,
-  });
-
-  object.traverse((child) => {
-    if (!child.isMesh) return;
-    // Plenty of .obj exports ship without normals; without these the mesh
-    // renders flat black under the directional lights.
-    if (!child.geometry.attributes.normal) child.geometry.computeVertexNormals();
-    child.material = material;
-  });
-
-  return object;
-}
+import { preloadModel } from "@/lib/modelLoader";
 
 // The stage covers most of the viewport, so a plain wheel-to-zoom would trap
 // the page: scrolling over the card would never reach the sections below. Zoom
@@ -87,7 +41,12 @@ function useZoomGate(controlsRef) {
   }, [controlsRef]);
 }
 
-export default function ModelViewer({ url, fallback }) {
+/**
+ * `active` marks the card on screen. The two neighbouring cards mount a viewer
+ * too — that is what makes cycling instant — but they render on demand and sit
+ * still, so only one canvas is driving an animation loop at a time.
+ */
+export default function ModelViewer({ url, fallback, active = true }) {
   const controlsRef = useRef(null);
   useZoomGate(controlsRef);
 
@@ -96,12 +55,16 @@ export default function ModelViewer({ url, fallback }) {
   const [loaded, setLoaded] = useState({ url: null, obj: null });
 
   useEffect(() => {
-    const loader = new OBJLoader();
     let cancelled = false;
 
-    loader.load(url, (loadedObj) => {
-      if (!cancelled) setLoaded({ url, obj: normalize(loadedObj, url) });
-    });
+    preloadModel(url).then(
+      // clone() shares the cached geometry and material — it only gives this
+      // viewer its own node to attach, so two mounts can't fight over one.
+      (obj) => {
+        if (!cancelled && obj) setLoaded({ url, obj: obj.clone() });
+      },
+      () => {},
+    );
 
     return () => {
       cancelled = true;
@@ -112,20 +75,33 @@ export default function ModelViewer({ url, fallback }) {
   if (!obj) return fallback;
 
   return (
-    <Canvas camera={{ position: [2.6, 2, 2.6], fov: 45 }} dpr={[1, 2]}>
+    <Canvas
+      camera={{ position: [2.6, 2, 2.6], fov: 45 }}
+      frameloop={active ? "always" : "demand"}
+      dpr={active ? [1, 2] : [1, 1.5]}
+      // A neighbour's canvas is scenery: let clicks fall through to the card,
+      // which selects it. Canvas sets pointerEvents:auto inline, so this has to
+      // be overridden here rather than with a class on a parent.
+      style={{ pointerEvents: active ? "auto" : "none" }}
+    >
       <ambientLight intensity={0.7} />
       <directionalLight position={[5, 5, 5]} intensity={1.4} />
       <directionalLight position={[-4, 2, -3]} intensity={0.4} />
-      <primitive object={obj} />
+      {/* dispose={null}: the geometry belongs to the loader cache, not to this
+          canvas, so unmounting a card must not free it. */}
+      <primitive object={obj} dispose={null} />
       <OrbitControls
         ref={controlsRef}
+        // A neighbour is a click target for selecting it, not something to
+        // orbit, and only the card on screen should spin.
+        enabled={active}
+        autoRotate={active}
         // Opened by the zoom gate above for the duration of a Ctrl/pinch gesture.
         enableZoom={false}
         zoomToCursor
         minDistance={1.4}
         maxDistance={9}
         enablePan={false}
-        autoRotate
         autoRotateSpeed={0.8}
       />
     </Canvas>

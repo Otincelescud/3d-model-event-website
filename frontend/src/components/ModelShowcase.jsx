@@ -2,8 +2,12 @@ import { Suspense, lazy, useState, useEffect, useCallback } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-// three.js is ~1MB of the bundle — keep it out of the initial page load.
-const ModelViewer = lazy(() => import("./ModelViewer"));
+// three.js is ~1MB of the bundle — keep it out of the initial page load, but
+// start pulling it in as soon as the showcase mounts (see the warm-up effect
+// below) rather than waiting for the first card to need it.
+const loadViewerChunk = () => import("./ModelViewer");
+const loadLoaderChunk = () => import("@/lib/modelLoader");
+const ModelViewer = lazy(loadViewerChunk);
 
 /**
  * ModelShowcase — homepage carousel for advertising 3D models.
@@ -103,6 +107,44 @@ export default function ModelShowcase({ models: initialModels = DEMO_MODELS }) {
       });
   }, []);
 
+  // Warm the three.js chunks in parallel with the fetch above. Without this
+  // the browser only discovers them once a card renders, so the download of
+  // ~1MB of JavaScript queues behind the API round trip instead of overlapping
+  // with it.
+  useEffect(() => {
+    loadViewerChunk();
+    loadLoaderChunk();
+  }, []);
+
+  // Fetch and parse the model on screen, then its two neighbours, so stepping
+  // through the carousel shows a model that is already loaded rather than a
+  // placeholder. They go one at a time: the visible card should not be racing
+  // its neighbours for bandwidth or main-thread parse time.
+  useEffect(() => {
+    let cancelled = false;
+    const order = [...new Set(
+      [index, index + 1, index - 1]
+        .map((i) => models[((i % count) + count) % count]?.file_url)
+        .filter(Boolean)
+    )];
+
+    loadLoaderChunk().then(async ({ preloadModel, retainModels }) => {
+      // Free whatever fell out of the window before pulling anything new in,
+      // so only these three are ever resident. The cards holding the dropped
+      // models have already unmounted by the time this effect runs.
+      retainModels(order);
+
+      for (const url of order) {
+        if (cancelled) return;
+        await preloadModel(url).catch(() => {});
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [models, index, count]);
+
   const goTo = useCallback(
     (next) => setIndex(((next % count) + count) % count),
     [count]
@@ -121,6 +163,7 @@ export default function ModelShowcase({ models: initialModels = DEMO_MODELS }) {
 
   if (count === 0) return null;
   const model = models[index];
+  const activePosition = count + index;
 
   return (
     <section className="mx-auto w-full max-w-7xl px-4 pt-6 pb-5">
@@ -143,7 +186,13 @@ export default function ModelShowcase({ models: initialModels = DEMO_MODELS }) {
                 index. Only the middle copy is the "real" selectable one. */}
             {REPEATS.flatMap((copy) =>
               models.map((m, i) => {
-              const isActive = copy === 0 && i === index;
+              // Position in the flattened, tripled track. The active card sits
+              // in the middle copy, so its on-screen neighbours are simply the
+              // entries either side of it — which may live in a neighbouring
+              // copy when the selection is at the start or end of the list.
+              const position = (copy + 1) * count + i;
+              const isActive = position === activePosition;
+              const isLive = Math.abs(position - activePosition) <= 1;
               return (
                 <div
                   key={`${copy}:${m.id}`}
@@ -162,16 +211,19 @@ export default function ModelShowcase({ models: initialModels = DEMO_MODELS }) {
                   />
 
                   <div className="relative flex h-full w-full items-center justify-center p-6">
-                    {isActive && m.file_url ? (
+                    {isLive && m.file_url ? (
+                      // The pulsing glyph stands in while the chunk and the
+                      // model are still on their way.
                       <Suspense
                         fallback={
-                          <PlaceholderGlyph className="size-36 text-brand-300 dark:text-brand-700" />
+                          <PlaceholderGlyph className="size-36 animate-pulse text-brand-300 motion-reduce:animate-none dark:text-brand-700" />
                         }
                       >
                         <ModelViewer
                           url={m.file_url}
+                          active={isActive}
                           fallback={
-                            <PlaceholderGlyph className="size-36 text-brand-300 dark:text-brand-700" />
+                            <PlaceholderGlyph className="size-36 animate-pulse text-brand-300 motion-reduce:animate-none dark:text-brand-700" />
                           }
                         />
                       </Suspense>
